@@ -1,0 +1,192 @@
+openapi: 3.0.3
+info:
+  title: F1 Database API
+  description: |
+    API REST para consultar datos de pilotos de F1. Los datos se obtienen desde f1api.dev,
+    se almacenan en MongoDB y se exponen mediante esta API HTTP.
+  version: 1.0.0
+  contact:
+    name: F1 Database
+
+servers:
+  - url: http://localhost:8080
+    description: Servidor local (Docker o ejecución directa)
+
+tags:
+  - name: drivers
+    description: Operaciones sobre pilotos de F1
+
+paths:
+  /drivers:
+    get:
+      tags:
+        - drivers
+      summary: Listar pilotos
+      description: |
+        Devuelve una lista de pilotos con filtros opcionales y ordenación.
+        Por defecto devuelve hasta 100 resultados ordenados por ID.
+      operationId: listDrivers
+      parameters:
+        - name: country
+          in: query
+          required: false
+          description: Filtrar por nacionalidad (ej. Spanish, British, German)
+          schema:
+            type: string
+            example: Spanish
+        - name: sortBy
+          in: query
+          required: false
+          description: Campo por el que ordenar
+          schema:
+            type: string
+            enum:
+              - championships
+              - raceWins
+              - debutYear
+              - name
+        - name: desc
+          in: query
+          required: false
+          description: Orden descendente si es true o 1
+          schema:
+            type: string
+            enum: ["true", "false", "1", "0"]
+            default: "false"
+        - name: limit
+          in: query
+          required: false
+          description: Número máximo de resultados (por defecto 100)
+          schema:
+            type: integer
+            minimum: 1
+            default: 100
+        - name: offset
+          in: query
+          required: false
+          description: Número de resultados a saltar (paginación)
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Lista de pilotos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Driver"
+        "405":
+          description: Método no permitido
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: method not allowed
+        "500":
+          description: Error interno del servidor
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /drivers/{id}:
+    get:
+      tags:
+        - drivers
+      summary: Obtener piloto por ID
+      description: |
+        Devuelve un piloto por su identificador. El ID suele ser el apellido en minúsculas
+        (ej. alonso, hamilton, verstappen). Devuelve 404 si no existe.
+      operationId: getDriverById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador del piloto (ej. alonso, hamilton)
+          schema:
+            type: string
+            example: alonso
+      responses:
+        "200":
+          description: Piloto encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Driver"
+        "404":
+          description: Piloto no encontrado
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: not found
+        "405":
+          description: Método no permitido
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: method not allowed
+        "500":
+          description: Error interno del servidor
+          content:
+            text/plain:
+              schema:
+                type: string
+
+components:
+  schemas:
+    Driver:
+      type: object
+      required:
+        - id
+        - name
+      description: Piloto de F1 con estadísticas y equipos
+      properties:
+        id:
+          type: string
+          description: Identificador único (normalmente apellido en minúsculas)
+          example: alonso
+        name:
+          type: string
+          description: Nombre completo del piloto
+          example: Fernando Alonso
+        firstTeam:
+          type: string
+          description: Primer equipo en el que compitió
+          example: Minardi
+        lastTeam:
+          type: string
+          description: Último equipo en el que compitió
+          example: Aston Martin
+        country:
+          type: string
+          description: Nacionalidad
+          example: Spanish
+        number:
+          type: integer
+          description: Número de piloto (actual o último conocido)
+          example: 14
+        debutYear:
+          type: integer
+          description: Año de debut en F1
+          example: 2001
+        championships:
+          type: integer
+          description: Número de campeonatos mundiales
+          example: 2
+        races:
+          type: integer
+          description: Total de carreras disputadas
+          example: 384
+        raceWins:
+          type: integer
+          description: Número de victorias
+          example: 32
+        podiums:
+          type: integer
+          description: Número de podios
+          example: 106

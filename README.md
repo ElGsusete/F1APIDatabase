@@ -112,6 +112,12 @@ docker compose logs -f
 
 Base URL (con Docker): `http://localhost:8080`.
 
+La API está documentada en **OpenAPI 3.0**. Para ver la documentación en el navegador, entra en:
+
+- **`http://localhost:8080/docs`** — Swagger UI integrado (lista de endpoints, ejemplos y “Try it out”).
+
+También puedes usar el archivo `openapi.yaml` del repositorio en [Swagger Editor](https://editor.swagger.io/), [Redoc](https://redocly.github.io/redoc/) o extensiones de VS Code/Cursor.
+
 ### Listar pilotos
 
 - **`GET /drivers`**
@@ -169,11 +175,11 @@ docker compose up -d
 
 ## Variables de entorno
 
-| Variable           | Uso                          | Ejemplo / defecto              |
-|--------------------|------------------------------|---------------------------------|
-| `MONGODB_URI`      | Conexión a MongoDB           | `mongodb://mongodb:27017` (Docker), `mongodb://localhost:27017` (local) |
-| `PORT`             | Puerto del servidor API      | `8080`                         |
-| `F1API_CACHE_DIR`  | Carpeta de caché para f1api.dev | En Docker: `/cache` (volumen); en local: `f1api_cache` |
+| Variable          | Uso                             | Ejemplo / defecto                                                       |
+| ----------------- | ------------------------------- | ----------------------------------------------------------------------- |
+| `MONGODB_URI`     | Conexión a MongoDB              | `mongodb://mongodb:27017` (Docker), `mongodb://localhost:27017` (local) |
+| `PORT`            | Puerto del servidor API         | `8080`                                                                  |
+| `F1API_CACHE_DIR` | Carpeta de caché para f1api.dev | En Docker: `/cache` (volumen); en local: `f1api_cache`                  |
 
 En `docker-compose.yml` ya están definidas para cada servicio.
 
