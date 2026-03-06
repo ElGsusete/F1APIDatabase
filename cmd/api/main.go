@@ -1,0 +1,112 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"time"
+
+	"f1database/internal/store"
+)
+
+func main() {
+	uri := os.Getenv("MONGODB_URI")
+	if uri == "" {
+		uri = "mongodb://localhost:27017"
+	}
+	ctx := context.Background()
+	st, err := store.New(ctx, uri)
+	if err != nil {
+		log.Fatalf("store: %v", err)
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/drivers", driversHandler(st))
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	log.Printf("API listening on :%s", port)
+	if err := http.ListenAndServe(":"+port, mux); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func driversHandler(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		// /drivers -> list, /drivers/alonso -> get by id
+		path := r.URL.Path
+		if len(path) == len("/drivers") && path == "/drivers" {
+			listDrivers(st).ServeHTTP(w, r)
+			return
+		}
+		if len(path) > len("/drivers/") && path[:len("/drivers/")] == "/drivers/" {
+			id := path[len("/drivers/"):]
+			getDriverByID(st, id).ServeHTTP(w, r)
+			return
+		}
+		http.NotFound(w, r)
+	}
+}
+
+func getDriverByID(st *store.Store, id string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		d, err := st.GetByID(ctx, id)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if d == nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(d)
+	}
+}
+
+func listDrivers(st *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		opts := store.ListOptions{}
+		if c := r.URL.Query().Get("country"); c != "" {
+			opts.Country = c
+		}
+		opts.SortBy = r.URL.Query().Get("sortBy")
+		if r.URL.Query().Get("desc") == "true" || r.URL.Query().Get("desc") == "1" {
+			opts.Desc = true
+		}
+		if l := r.URL.Query().Get("limit"); l != "" {
+			if n, err := strconv.Atoi(l); err == nil && n > 0 {
+				opts.Limit = n
+			}
+		}
+		if o := r.URL.Query().Get("offset"); o != "" {
+			if n, err := strconv.Atoi(o); err == nil && n >= 0 {
+				opts.Offset = n
+			}
+		}
+		if opts.Limit <= 0 {
+			opts.Limit = 100
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		list, err := st.List(ctx, opts)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(list)
+	}
+}
+

@@ -1,0 +1,37 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/api
+/ingest
+
+# Go
+vendor/
+*.test
+coverage.out
+go.work
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs and cache (local, not the Docker volume name)
+*.log
+f1api_cache/
+
+# Docker (optional: uncomment if you keep compose overrides local)
+# docker-compose.override.yml
