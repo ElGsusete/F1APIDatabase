@@ -25,7 +25,10 @@ Todo se orquesta con **Docker Compose**: tres servicios (`mongodb`, `api`, `inge
 .
 ├── cmd/
 │   ├── api/          # Entrada del servidor HTTP (GET /drivers, /drivers/{id})
+│   ├── export/       # Exporta la BD a seed/drivers.json (para primera carga)
 │   └── ingest/       # Entrada del proceso de ingesta (llena MongoDB desde f1api.dev)
+├── seed/
+│   └── drivers.json  # Pilot data para primera carga (generar con go run ./cmd/export)
 ├── internal/
 │   ├── driver/       # Modelo Driver e identificación (id por apellido)
 │   ├── ergast/       # Tipos y clientes legacy/Ergast (si se usa)
@@ -106,6 +109,28 @@ docker compose ps
 docker compose logs -f
 ```
 
+### Datos de arranque (seed) para primera carga
+
+Si la base de datos está vacía (por ejemplo en un despliegue nuevo o tras clonar el repo), la API carga automáticamente los pilotos desde el archivo **`seed/drivers.json`** al arrancar. Así el usuario no tiene que ejecutar la ingesta ni descargar datos de f1api.dev en la primera petición.
+
+**Generar el seed desde tu BD actual** (una vez que ya tengas datos, por ejemplo tras `docker compose run --rm ingest`):
+
+```bash
+# Con MongoDB en marcha (p. ej. docker compose up -d mongodb)
+# Linux/macOS:
+export MONGODB_URI=mongodb://localhost:27017
+go run ./cmd/export
+```
+
+En **Windows (PowerShell)**:
+```powershell
+$env:MONGODB_URI="mongodb://localhost:27017"; go run ./cmd/export
+```
+
+Eso escribe `seed/drivers.json` con todos los pilotos. Haz commit de ese archivo y súbelo a GitHub; en cualquier despliegue nuevo (Docker o cloud) la API tendrá datos desde el primer arranque.
+
+- **Variable opcional:** `SEED_FILE` — ruta al JSON de seed (en Docker por defecto `/seed/drivers.json`).
+
 ---
 
 ## API HTTP
@@ -123,12 +148,14 @@ También puedes usar el archivo `openapi.yaml` del repositorio en [Swagger Edito
 - **`GET /drivers`**
   - Query params opcionales:
     - `country`: filtrar por nacionalidad (ej. `Spanish`, `British`).
+    - `championsOnly`: si `true` o `1`, solo pilotos con al menos un campeonato mundial (`championships >= 1`).
     - `sortBy`: `championships`, `raceWins`, `debutYear`, `name`.
     - `desc`: `true` o `1` para orden descendente.
     - `limit`: máximo de resultados (por defecto 100).
     - `offset`: número de resultados a saltar (paginación).
 
-Ejemplo: `GET /drivers?country=Spanish&sortBy=raceWins&desc=true&limit=10`
+Ejemplo: `GET /drivers?country=Spanish&sortBy=raceWins&desc=true&limit=10`  
+Modo fácil (solo campeones): `GET /drivers?championsOnly=true&limit=500`
 
 ### Obtener un piloto por ID
 
@@ -179,6 +206,7 @@ docker compose up -d
 | ----------------- | ------------------------------- | ----------------------------------------------------------------------- |
 | `MONGODB_URI`     | Conexión a MongoDB              | `mongodb://mongodb:27017` (Docker), `mongodb://localhost:27017` (local) |
 | `PORT`            | Puerto del servidor API         | `8080`                                                                  |
+| `SEED_FILE`       | Ruta al JSON de pilotos para primera carga (si la BD está vacía) | En Docker: `/seed/drivers.json` |
 | `F1API_CACHE_DIR` | Carpeta de caché para f1api.dev | En Docker: `/cache` (volumen); en local: `f1api_cache`                  |
 
 En `docker-compose.yml` ya están definidas para cada servicio.

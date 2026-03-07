@@ -34,6 +34,13 @@ paths:
           schema:
             type: string
             example: Spanish
+        - name: championsOnly
+          in: query
+          required: false
+          description: Si true o 1, devolver solo pilotos con al menos un campeonato mundial (championships >= 1)
+          schema:
+            type: string
+            enum: ["true", "false", "1", "0"]
         - name: sortBy
           in: query
           required: false

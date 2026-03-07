@@ -12,5 +12,7 @@ FROM alpine:3.19
 RUN apk --no-cache add ca-certificates
 COPY --from=builder /api /api
 COPY --from=builder /ingest /ingest
+COPY seed /seed
 EXPOSE 8080
+ENV SEED_FILE=/seed/drivers.json
 CMD ["/api"]

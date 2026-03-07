@@ -95,11 +95,12 @@ func (s *Store) GetByID(ctx context.Context, id string) (*driver.Driver, error) 
 
 // ListOptions are optional filters and sort for listing drivers.
 type ListOptions struct {
-	Country string
-	SortBy  string // "championships", "raceWins", "debutYear", "name", ""
-	Desc    bool
-	Limit   int
-	Offset  int
+	Country       string
+	ChampionsOnly bool   // if true, only drivers with championships >= 1
+	SortBy        string // "championships", "raceWins", "debutYear", "name", ""
+	Desc          bool
+	Limit         int
+	Offset        int
 }
 
 // List returns drivers matching the options.
@@ -107,6 +108,9 @@ func (s *Store) List(ctx context.Context, opts ListOptions) ([]*driver.Driver, e
 	filter := bson.M{}
 	if opts.Country != "" {
 		filter["country"] = opts.Country
+	}
+	if opts.ChampionsOnly {
+		filter["championships"] = bson.M{"$gte": 1}
 	}
 	findOpts := options.Find()
 	if opts.Limit > 0 {
@@ -139,6 +143,21 @@ func (s *Store) List(ctx context.Context, opts ListOptions) ([]*driver.Driver, e
 		list = append(list, &d)
 	}
 	return list, cur.Err()
+}
+
+// Count returns the number of drivers in the collection.
+func (s *Store) Count(ctx context.Context) (int64, error) {
+	return s.coll.CountDocuments(ctx, bson.M{})
+}
+
+// SeedDrivers inserts or replaces all given drivers (e.g. from seed data).
+func (s *Store) SeedDrivers(ctx context.Context, drivers []*driver.Driver) error {
+	for _, d := range drivers {
+		if err := s.UpsertDriver(ctx, d); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Ping verifies the store is reachable.

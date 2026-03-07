@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"f1database/internal/driver"
 	"f1database/internal/store"
 )
 
@@ -56,6 +57,10 @@ func main() {
 		log.Fatalf("store: %v", err)
 	}
 
+	if err := seedIfEmpty(ctx, st); err != nil {
+		log.Printf("seed (ignored): %v", err)
+	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/drivers", driversHandler(st))
 	mux.HandleFunc("/openapi.yaml", openAPIHandler())
@@ -70,6 +75,45 @@ func main() {
 	if err := http.ListenAndServe(":"+port, mux); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// seedIfEmpty loads seed/drivers.json into the DB if the collection is empty (e.g. first deploy).
+func seedIfEmpty(ctx context.Context, st *store.Store) error {
+	n, err := st.Count(ctx)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		return nil
+	}
+	paths := []string{os.Getenv("SEED_FILE"), "seed/drivers.json", "/seed/drivers.json"}
+	var data []byte
+	var path string
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		data, err = os.ReadFile(p)
+		if err == nil {
+			path = p
+			break
+		}
+	}
+	if path == "" || len(data) == 0 {
+		return nil
+	}
+	var drivers []*driver.Driver
+	if err := json.Unmarshal(data, &drivers); err != nil {
+		return err
+	}
+	if len(drivers) == 0 {
+		return nil
+	}
+	if err := st.SeedDrivers(ctx, drivers); err != nil {
+		return err
+	}
+	log.Printf("Seed cargado: %d pilotos desde %s", len(drivers), path)
+	return nil
 }
 
 func driversHandler(st *store.Store) http.HandlerFunc {
@@ -120,6 +164,9 @@ func listDrivers(st *store.Store) http.HandlerFunc {
 		opts.SortBy = r.URL.Query().Get("sortBy")
 		if r.URL.Query().Get("desc") == "true" || r.URL.Query().Get("desc") == "1" {
 			opts.Desc = true
+		}
+		if r.URL.Query().Get("championsOnly") == "true" || r.URL.Query().Get("championsOnly") == "1" {
+			opts.ChampionsOnly = true
 		}
 		if l := r.URL.Query().Get("limit"); l != "" {
 			if n, err := strconv.Atoi(l); err == nil && n > 0 {
